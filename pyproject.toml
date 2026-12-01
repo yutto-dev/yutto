@@ -44,7 +44,7 @@ yutto = "yutto.__main__:main"
 [dependency-groups]
 dev = [
   "aiofiles>=25.1.0",
-  "ty>=0.0.112",
+  "ty>=1.0.0",
   "ruff>=0.17.6",
   "typos>=1.52.2",
   "pytest>=9.2.0",
