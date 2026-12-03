@@ -53,6 +53,7 @@ class ResourceRequestOptions(_RequestModel):
     subtitle: bool = True
     subtitle_languages: list[str] | None = None
     metadata: bool = False
+    embed_metadata: bool = False
     cover: bool = True
     chapter_info: bool = True
     save_cover: bool = False
