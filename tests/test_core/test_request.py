@@ -37,6 +37,7 @@ def test_default_namespace_maps_to_grouped_core_request():
     assert request.selection.skip_preview is False
     assert request.resources.video is True
     assert request.resources.metadata is False
+    assert request.resources.embed_metadata is False
     assert request.stream.video_download_codec == "avc"
     assert request.stream.video_save_codec == "copy"
     assert request.output.directory == Path()
@@ -70,6 +71,7 @@ def test_namespace_adapter_preserves_download_semantics(tmp_path: Path):
                 "--no-danmaku",
                 "--no-subtitle",
                 "--with-metadata",
+                "--embed-metadata",
                 "--no-cover",
                 "--no-chapter-info",
                 "--ai-translation-language",
@@ -152,6 +154,7 @@ def test_namespace_adapter_preserves_download_semantics(tmp_path: Path):
         "subtitle": False,
         "subtitle_languages": None,
         "metadata": True,
+        "embed_metadata": True,
         "cover": False,
         "chapter_info": False,
         "save_cover": False,

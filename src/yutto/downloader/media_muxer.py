@@ -2,16 +2,18 @@ from __future__ import annotations
 
 import asyncio
 import os
+import tempfile
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from yutto.core.operation import ReportLevel, emit_download_report
 from yutto.exceptions import PostprocessingError
 from yutto.utils.ffmpeg import FFmpeg, FFmpegCommandBuilder
 from yutto.utils.image import detect_image_extension
+from yutto.utils.metadata import format_ffmetadata
 
 if TYPE_CHECKING:
     import subprocess
-    from pathlib import Path
     from typing import Protocol
 
     from yutto.downloader.planner import DownloadPlan
@@ -48,20 +50,45 @@ class MediaMuxer:
             output.use(cover_input)
             output.set_cover(cover_input, codec=get_cover_codec(plan.paths.cover))
 
-        if plan.video is not None and plan.resources.has_chapter_info:
-            metadata_input = command_builder.add_metadata_input(plan.paths.chapter_info)
-            output.use(metadata_input)
-
-        output.with_extra_options(["-strict", "unofficial"])
-        command_builder.with_extra_options(["-threads", str(os.cpu_count() or 1)])
-        command_builder.with_extra_options(["-y"])
-
-        ffmpeg = self._ffmpeg if self._ffmpeg is not None else FFmpeg()
+        temp_metadata_path: Path | None = None
         try:
-            result = await ffmpeg.exec_async(command_builder.build())
-        except asyncio.CancelledError:
-            plan.paths.output.unlink(missing_ok=True)
-            raise
+            if plan.resources.embedded_metadata is not None:
+                plan.paths.temporary_dir.mkdir(parents=True, exist_ok=True)
+                with tempfile.NamedTemporaryFile(
+                    mode="w",
+                    encoding="utf-8",
+                    newline="\n",
+                    dir=plan.paths.temporary_dir,
+                    prefix=f".{plan.paths.output.stem}_metadata_",
+                    suffix=".ini",
+                    delete=False,
+                ) as temp_file:
+                    temp_metadata_path = Path(temp_file.name)
+                    temp_file.write(
+                        format_ffmetadata(
+                            tags=dict(plan.resources.embedded_metadata.tags),
+                            chapter_info_data=plan.resources.embedded_metadata.chapters,
+                        )
+                    )
+                metadata_input = command_builder.add_metadata_input(temp_metadata_path)
+                output.use(metadata_input)
+            elif plan.video is not None and plan.resources.has_chapter_info:
+                metadata_input = command_builder.add_metadata_input(plan.paths.chapter_info)
+                output.use(metadata_input)
+
+            output.with_extra_options(["-strict", "unofficial"])
+            command_builder.with_extra_options(["-threads", str(os.cpu_count() or 1)])
+            command_builder.with_extra_options(["-y"])
+
+            ffmpeg = self._ffmpeg if self._ffmpeg is not None else FFmpeg()
+            try:
+                result = await ffmpeg.exec_async(command_builder.build())
+            except asyncio.CancelledError:
+                plan.paths.output.unlink(missing_ok=True)
+                raise
+        finally:
+            if temp_metadata_path is not None:
+                temp_metadata_path.unlink(missing_ok=True)
 
         if result.returncode != 0:
             plan.paths.output.unlink(missing_ok=True)
