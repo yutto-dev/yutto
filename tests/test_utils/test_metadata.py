@@ -4,6 +4,7 @@ import argparse
 import json
 import shutil
 import subprocess
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 import pytest
@@ -21,6 +22,7 @@ from yutto.core.request import DownloadRequest
 from yutto.core.result import ArtifactKind
 from yutto.download_manager import DownloadManager
 from yutto.downloader.downloader import process_download
+from yutto.downloader.media_muxer import MediaMuxer
 from yutto.downloader.planner import DownloadPlanner
 from yutto.extractor.outcome import ResolveOutcome
 from yutto.types import AId, BvId, CId, EpisodeId
@@ -35,8 +37,6 @@ from yutto.utils.metadata import (
 from yutto.utils.time import get_time_str_by_stamp
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from yutto.downloader.planner import DownloadPlan
     from yutto.types import EpisodeData, ExtractorOptions, ResolvableEpisode
 
@@ -334,6 +334,47 @@ async def test_metadata_only_with_embed_metadata_preserves_existing_metadata_ini
     assert existing_ini.read_text(encoding="utf-8") == "user-owned-file"
 
 
+async def _write_synthetic_video_and_audio(_scope: ExecutionScope, plan: DownloadPlan) -> None:
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=black:s=64x64:d=3",
+            "-c:v",
+            "libx264",
+            "-t",
+            "3",
+            "-f",
+            "mp4",
+            str(plan.paths.video),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "anullsrc=r=44100:cl=stereo",
+            "-c:a",
+            "aac",
+            "-t",
+            "3",
+            "-f",
+            "mp4",
+            str(plan.paths.audio),
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+
 @pytest.mark.skipif(
     shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
     reason="ffmpeg/ffprobe required for container metadata integration test",
@@ -374,47 +415,7 @@ async def test_ffmpeg_embeds_metadata_into_video_containers(
     episode["audios"] = [make_audio("mp4a")]
     episode["chapter_info_data"] = [{"start": 0, "end": 2, "content": "片头=开场"}] if with_chapters else []
 
-    async def write_synthetic_media(_scope: ExecutionScope, plan: DownloadPlan) -> None:
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-y",
-                "-f",
-                "lavfi",
-                "-i",
-                "color=c=black:s=64x64:d=3",
-                "-c:v",
-                "libx264",
-                "-t",
-                "3",
-                "-f",
-                "mp4",
-                str(plan.paths.video),
-            ],
-            check=True,
-            capture_output=True,
-        )
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-y",
-                "-f",
-                "lavfi",
-                "-i",
-                "anullsrc=r=44100:cl=stereo",
-                "-c:a",
-                "aac",
-                "-t",
-                "3",
-                "-f",
-                "mp4",
-                str(plan.paths.audio),
-            ],
-            check=True,
-            capture_output=True,
-        )
-
-    monkeypatch.setattr(executor_module, "download_video_and_audio", write_synthetic_media)
+    monkeypatch.setattr(executor_module, "download_video_and_audio", _write_synthetic_video_and_audio)
 
     request = DownloadRequest.model_validate(
         {
@@ -572,3 +573,141 @@ async def test_ffmpeg_embeds_metadata_into_audio_only_m4a(
     assert tags["artist"] == "UP主A, UP主B"
     assert tags["description"] == "第一行简介\n第二行简介=测试"
     assert tags["comment"] == "https://www.bilibili.com/video/BV1xx411c7mD"
+
+
+@as_sync
+async def test_media_muxer_uses_short_temp_metadata_filename_for_long_chinese_stem(tmp_path: Path):
+    long_stem = "汉" * 79
+    episode = make_resource_only_episode()
+    episode["info"]["path"] = Path("series") / long_stem
+    episode["metadata"] = make_sample_metadata()
+    episode["audios"] = [make_audio("mp4a")]
+
+    request = DownloadRequest.model_validate(
+        {
+            "source": {"url": "BV1embed"},
+            "resources": {
+                "video": False,
+                "audio": True,
+                "danmaku": False,
+                "subtitle": False,
+                "cover": False,
+                "chapter_info": False,
+                "metadata": False,
+                "embed_metadata": True,
+            },
+            "output": {
+                "directory": tmp_path / "output",
+                "temporary_directory": tmp_path / "temporary",
+            },
+        }
+    )
+    plan = DownloadPlanner().plan(episode, request)
+    plan.paths.output_dir.mkdir(parents=True, exist_ok=True)
+    plan.paths.temporary_dir.mkdir(parents=True, exist_ok=True)
+    plan.paths.audio.write_bytes(b"audio")
+
+    observed_metadata_paths: list[Path] = []
+
+    class RecordingFFmpeg:
+        async def exec_async(self, args: list[str]) -> subprocess.CompletedProcess[bytes]:
+            metadata_idx = args.index("-i", args.index("-i") + 1) + 1
+            metadata_path = Path(args[metadata_idx])
+            observed_metadata_paths.append(metadata_path)
+            assert metadata_path.exists()
+            assert metadata_path.read_text(encoding="utf-8").startswith(";FFMETADATA1\n")
+            plan.paths.output.write_bytes(b"muxed")
+            return subprocess.CompletedProcess(args=["ffmpeg", *args], returncode=0, stdout=b"", stderr=b"")
+
+    await MediaMuxer(ffmpeg=RecordingFFmpeg()).mux(plan)
+
+    assert len(observed_metadata_paths) == 1
+    temp_metadata_path = observed_metadata_paths[0]
+    assert temp_metadata_path.parent == plan.paths.temporary_dir
+    assert temp_metadata_path.name.startswith(".yutto_metadata_")
+    assert temp_metadata_path.name.endswith(".ini")
+    assert long_stem not in temp_metadata_path.name
+    assert len(temp_metadata_path.name.encode("utf-8")) <= 255
+    assert not temp_metadata_path.exists()
+
+
+@pytest.mark.skipif(
+    shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
+    reason="ffmpeg/ffprobe required for long filename metadata integration test",
+)
+@pytest.mark.parametrize("output_format", ["mp4", "mkv"])
+@as_sync
+async def test_ffmpeg_embeds_metadata_with_long_chinese_filename(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    output_format: Literal["mp4", "mkv"],
+):
+    long_stem = "汉" * 79
+    metadata = make_sample_metadata()
+    episode = make_resource_only_episode()
+    episode["info"]["path"] = Path("series") / long_stem
+    episode["subtitles"] = []
+    episode["danmaku"] = {"source_type": None, "save_type": None, "data": []}
+    episode["cover_data"] = None
+    episode["metadata"] = metadata
+    episode["videos"] = [
+        {
+            "url": "https://example.test/video",
+            "mirrors": [],
+            "codec": "avc",
+            "width": 64,
+            "height": 64,
+            "quality": 80,
+        }
+    ]
+    episode["audios"] = [make_audio("mp4a")]
+    episode["chapter_info_data"] = [{"start": 0, "end": 2, "content": "片头=开场"}]
+
+    monkeypatch.setattr(executor_module, "download_video_and_audio", _write_synthetic_video_and_audio)
+
+    request = DownloadRequest.model_validate(
+        {
+            "source": {"url": "BV1embed"},
+            "resources": {
+                "video": True,
+                "audio": True,
+                "danmaku": False,
+                "subtitle": False,
+                "cover": False,
+                "chapter_info": True,
+                "metadata": False,
+                "embed_metadata": True,
+            },
+            "stream": {
+                "video_quality": 80,
+                "video_download_codec": "avc",
+                "video_save_codec": "copy",
+                "audio_quality": 30280,
+                "audio_download_codec": "mp4a",
+                "audio_save_codec": "copy",
+            },
+            "output": {
+                "directory": tmp_path / "output",
+                "temporary_directory": tmp_path / "temporary",
+                "format": output_format,
+            },
+        }
+    )
+
+    await process_download(ExecutionScope(cast("Any", object())), episode, request)
+
+    output_file = tmp_path / "output" / "series" / f"{long_stem}.{output_format}"
+    assert output_file.exists()
+    assert list((tmp_path / "temporary/series").glob(".*_metadata_*.ini")) == []
+
+    probe = subprocess.run(
+        ["ffprobe", "-v", "quiet", "-print_format", "json", "-show_format", "-show_chapters", str(output_file)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    probed = json.loads(probe.stdout)
+    tags = {k.lower(): v for k, v in probed["format"].get("tags", {}).items()}
+    assert tags["title"] == "测试标题=带;特殊#字符\\斜杠"
+    assert len(probed.get("chapters", [])) == 1
+    assert probed["chapters"][0]["tags"]["title"] == "片头=开场"

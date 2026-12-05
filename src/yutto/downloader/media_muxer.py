@@ -59,7 +59,7 @@ class MediaMuxer:
                     encoding="utf-8",
                     newline="\n",
                     dir=plan.paths.temporary_dir,
-                    prefix=f".{plan.paths.output.stem}_metadata_",
+                    prefix=".yutto_metadata_",
                     suffix=".ini",
                     delete=False,
                 ) as temp_file:
