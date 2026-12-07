@@ -1,4 +1,4 @@
-FROM alpine:3.24
+FROM alpine:3.25
 LABEL maintainer="siguremo" \
     version="2.3.1" \
     description="light-weight container based on alpine for yutto"
