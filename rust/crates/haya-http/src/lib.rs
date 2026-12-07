@@ -289,11 +289,6 @@ mod tests {
     };
     use haya::ByteRange;
 
-    fn install_rustls_provider() {
-        #[allow(deprecated)]
-        let _ = rustls::crypto::ring::default_provider().install_default();
-    }
-
     async fn serve_ignored_range_headers() -> (Url, oneshot::Receiver<String>, oneshot::Sender<()>)
     {
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("listener");
@@ -339,7 +334,6 @@ mod tests {
 
     #[test]
     fn range_requests_replace_conflicting_headers() {
-        install_rustls_provider();
         let mut default_headers = HeaderMap::new();
         default_headers.append(ACCEPT_ENCODING, "gzip".parse().expect("header"));
         default_headers.append(RANGE, "bytes=7-".parse().expect("header"));
@@ -375,7 +369,6 @@ mod tests {
 
     #[test]
     fn rejects_ranges_outside_the_known_resource() {
-        install_rustls_provider();
         let source = HttpRangeSource::new(
             Client::new(),
             Url::parse("https://example.test/media").expect("URL"),
@@ -432,7 +425,6 @@ mod tests {
 
     #[tokio::test]
     async fn size_probe_drops_an_ignored_range_without_waiting_for_the_full_body() {
-        install_rustls_provider();
         let (url, request, _held_body) = serve_ignored_range_headers().await;
 
         let size = timeout(Duration::from_secs(1), probe_size(&probe_client(), url))
