@@ -290,6 +290,7 @@ mod tests {
     use haya::ByteRange;
 
     fn install_rustls_provider() {
+        #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
     }
 
