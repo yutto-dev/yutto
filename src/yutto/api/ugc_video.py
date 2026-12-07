@@ -345,9 +345,10 @@ def _parse_ugc_video_metadata(
     page_info: _UgcVideoPageInfo,
     is_first_page: bool = False,
 ) -> MetaData:
+    title = video_info["title"] if len(video_info["pages"]) == 1 else page_info["part"]
     return MetaData(
-        title=page_info["part"],
-        show_title=page_info["part"],
+        title=title,
+        show_title=title,
         plot=video_info["description"],
         thumb=video_info["picture"],
         premiered=video_info["pubdate"],
