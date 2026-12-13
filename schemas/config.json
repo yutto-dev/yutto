@@ -412,6 +412,27 @@
           "default": null,
           "title": "Subtitle Languages"
         },
+        "subtitle_types": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "cc",
+                  "ai",
+                  "ai-asr",
+                  "ai-translate"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subtitle Types"
+        },
         "require_metadata": {
           "default": false,
           "title": "Require Metadata",
@@ -479,6 +500,7 @@
         "require_danmaku": true,
         "require_subtitle": true,
         "subtitle_languages": null,
+        "subtitle_types": null,
         "require_metadata": false,
         "require_cover": true,
         "require_chapter_info": true,

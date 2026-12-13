@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any, TypedDict
 
 from returns.result import Failure
 
+from yutto.api._subtitles import fetch_selected_subtitles, is_empty_subtitle_filter
 from yutto.core.operation import ReportColor, ReportLevel, emit_download_report
 from yutto.exceptions import (
     NoAccessPermissionError,
@@ -18,21 +19,20 @@ from yutto.types import (
     BvId,
     CId,
     EpisodeId,
-    MultiLangSubtitle,
     VideoUrlMeta,
     format_ids,
 )
 from yutto.utils.fetcher import Fetcher, unwrap_fetch_result
 from yutto.utils.functional.data_access import data_has_chained_keys
 from yutto.utils.metadata import Actor, ChapterInfoData, MetaData
-from yutto.utils.subtitle import matches_subtitle_language
 from yutto.utils.time import get_time_stamp_by_now
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from yutto.core.execution import ExecutionScope
-    from yutto.types import AvId
+    from yutto.types import AvId, MultiLangSubtitle
+    from yutto.utils.subtitle import SubtitleTypeFilter
 
 
 class _UgcVideoPageInfo(TypedDict):
@@ -285,8 +285,14 @@ async def get_ugc_video_playurl(
 
 
 async def get_ugc_video_subtitles(
-    scope: ExecutionScope, avid: AvId, cid: CId, languages: Sequence[str] | None = None
+    scope: ExecutionScope,
+    avid: AvId,
+    cid: CId,
+    languages: Sequence[str] | None = None,
+    types: Sequence[SubtitleTypeFilter] | None = None,
 ) -> list[MultiLangSubtitle]:
+    if is_empty_subtitle_filter(languages, types):
+        return []
     subtitle_api = "https://api.bilibili.com/x/player/wbi/v2?aid={aid}&bvid={bvid}&cid={cid}"
     subtitle_url = subtitle_api.format(**avid.to_dict(), cid=cid)
     res_json = (await Fetcher.fetch_json(scope, subtitle_url)).value_or(None)
@@ -294,30 +300,7 @@ async def get_ugc_video_subtitles(
         return []
     if not data_has_chained_keys(res_json, ["data", "subtitle", "subtitles"]):
         return []
-    results: list[MultiLangSubtitle] = []
-    for sub_info in res_json["data"]["subtitle"]["subtitles"]:
-        if not matches_subtitle_language(sub_info["lan"], languages):
-            continue
-        subtitle_url = sub_info["subtitle_url"]
-
-        # 检查 subtitle_url 是否有效
-        if subtitle_url is None or not subtitle_url.strip():
-            emit_download_report(
-                f"跳过无效的字幕URL（{format_ids(avid, cid)}），语言：{sub_info.get('lan_doc', '未知')}",
-                ReportLevel.WARNING,
-            )
-            continue
-
-        subtitle_text = (await Fetcher.fetch_json(scope, "https:" + subtitle_url)).value_or(None)
-        if subtitle_text is None:
-            continue
-        results.append(
-            MultiLangSubtitle(
-                lang=sub_info["lan_doc"],
-                lines=subtitle_text["body"],
-            )
-        )
-    return results
+    return await fetch_selected_subtitles(scope, avid, cid, res_json["data"]["subtitle"]["subtitles"], languages, types)
 
 
 async def get_ugc_video_chapters(scope: ExecutionScope, avid: AvId, cid: CId) -> list[ChapterInfoData]:

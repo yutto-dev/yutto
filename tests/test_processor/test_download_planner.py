@@ -153,3 +153,18 @@ def test_planner_resolves_nested_temporary_paths_and_forced_transcode(tmp_path: 
     assert plan.audio_save_codec == "mp3"
     assert plan.requires_audio_transcode_notice is True
     assert request.stream.audio_save_codec == "copy"
+
+
+def test_planner_resolves_colliding_subtitle_labels_without_io(tmp_path: Path):
+    episode = make_resource_only_episode()
+    episode["subtitles"] = [
+        {"lang": "English", "code": "en", "lines": [{"content": "manual", "from": 0, "to": 1}]},
+        {"lang": "English", "code": "ai-en", "lines": [{"content": "ai", "from": 0, "to": 1}]},
+        {"lang": "中文（中国）", "code": "zh-CN", "lines": [{"content": "zh", "from": 0, "to": 1}]},
+    ]
+    request = make_request(tmp_path)
+
+    plan = DownloadPlanner().plan(episode, request)
+
+    assert plan.resources.subtitle_languages == ("English.en", "English.ai-en", "中文（中国）")
+    assert not (tmp_path / "output").exists()

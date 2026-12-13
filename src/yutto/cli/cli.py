@@ -12,11 +12,14 @@ from yutto.media.quality import (
 )
 from yutto.utils.console.logger import Logger
 from yutto.utils.functional.functional import map_optional
+from yutto.utils.subtitle import SUBTITLE_TYPE_FILTERS
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from pathlib import Path
     from typing import TypeAlias
+
+    from yutto.utils.subtitle import SubtitleTypeFilter
 
 
 DownloadResourceType: TypeAlias = Literal["video", "audio", "subtitle", "metadata", "danmaku", "cover", "chapter_info"]
@@ -167,6 +170,11 @@ def add_serve_arguments(parser: argparse.ArgumentParser, settings: YuttoSettings
     )
 
 
+_SUBTITLE_TYPE_FILTER_BY_NAME: dict[str, SubtitleTypeFilter] = {
+    subtitle_type: subtitle_type for subtitle_type in SUBTITLE_TYPE_FILTERS
+}
+
+
 def parse_subtitle_languages(value: str) -> list[str] | None:
     if value.strip().lower() == "all":
         return None
@@ -174,6 +182,28 @@ def parse_subtitle_languages(value: str) -> list[str] | None:
     if not all(languages):
         raise argparse.ArgumentTypeError("字幕语言代码不能为空，使用 `,` 分隔，或使用 all 下载全部字幕")
     return languages
+
+
+def parse_subtitle_types(value: str) -> tuple[SubtitleTypeFilter, ...] | None:
+    raw_tokens = [token.strip().lower() for token in value.split(",")]
+    if not all(raw_tokens):
+        raise argparse.ArgumentTypeError(
+            "字幕类型不能为空，可选值为 cc、ai、ai-asr、ai-translate（使用 `,` 分隔），或单独使用 all"
+        )
+    if raw_tokens == ["all"]:
+        return None
+    if "all" in raw_tokens:
+        raise argparse.ArgumentTypeError("all 不能与其他字幕类型同时使用")
+    parsed: list[SubtitleTypeFilter] = []
+    for token in raw_tokens:
+        subtitle_type = _SUBTITLE_TYPE_FILTER_BY_NAME.get(token)
+        if subtitle_type is None:
+            raise argparse.ArgumentTypeError(
+                f"不支持的字幕类型：{token}，可选值为 cc、ai、ai-asr、ai-translate（使用 `,` 分隔），或单独使用 all"
+            )
+        if subtitle_type not in parsed:
+            parsed.append(subtitle_type)
+    return tuple(parsed)
 
 
 def add_download_arguments(parser: argparse.ArgumentParser, settings: YuttoSettings):
@@ -389,6 +419,15 @@ def add_download_arguments(parser: argparse.ArgumentParser, settings: YuttoSetti
         type=parse_subtitle_languages,
         metavar="LANGUAGES",
         help="字幕语言代码，使用 `,` 分隔（如 zh 或 zh,en），包含地区及 AI 变体；默认 all 下载全部字幕",
+    )
+    group_resource.add_argument(
+        "--subtitle-types",
+        default=(
+            None if settings.resource.subtitle_types is None else tuple(dict.fromkeys(settings.resource.subtitle_types))
+        ),
+        type=parse_subtitle_types,
+        metavar="TYPES",
+        help="字幕类型过滤，使用 `,` 分隔（可选值：cc、ai、ai-asr、ai-translate），默认 all 下载全部类型字幕",
     )
     group_resource.add_argument(
         "--with-metadata",

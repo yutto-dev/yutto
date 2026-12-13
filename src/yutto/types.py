@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, NamedTuple, TypedDict
+from typing import TYPE_CHECKING, NamedTuple, NotRequired, TypedDict
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from yutto.utils.danmaku import DanmakuData, DanmakuSaveType
     from yutto.utils.filter import PublicationTimeFilter
     from yutto.utils.metadata import ChapterInfoData, MetaData
-    from yutto.utils.subtitle import SubtitleData
+    from yutto.utils.subtitle import SubtitleData, SubtitleTypeFilter
 
 
 class BilibiliId(NamedTuple):
@@ -213,6 +213,7 @@ class AudioUrlMeta(TypedDict):
 class MultiLangSubtitle(TypedDict):
     lang: str
     lines: SubtitleData
+    code: NotRequired[str]
 
 
 class ExtractorOptions(TypedDict):
@@ -224,6 +225,7 @@ class ExtractorOptions(TypedDict):
     require_danmaku: bool
     require_subtitle: bool
     subtitle_languages: list[str] | None
+    subtitle_types: tuple[SubtitleTypeFilter, ...] | None
     require_metadata: bool
     require_cover: bool
     require_chapter_info: bool

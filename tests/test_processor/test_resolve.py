@@ -47,6 +47,7 @@ def extractor_options() -> ExtractorOptions:
         "require_danmaku": True,
         "require_subtitle": True,
         "subtitle_languages": None,
+        "subtitle_types": None,
         "require_metadata": False,
         "require_cover": True,
         "require_chapter_info": True,

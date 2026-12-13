@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 from yutto.downloader.selector import select_audio, select_video
 from yutto.utils.image import detect_image_extension
+from yutto.utils.subtitle import resolve_subtitle_labels
 from yutto.utils.time import TIME_FULL_FMT
 
 if TYPE_CHECKING:
@@ -160,7 +161,7 @@ class DownloadPlanner:
             else -1
         )
         resources = DownloadResources(
-            subtitle_languages=tuple(subtitle["lang"] for subtitle in episode_data["subtitles"]),
+            subtitle_languages=resolve_subtitle_labels(episode_data["subtitles"]),
             has_danmaku=bool(episode_data["danmaku"]["data"]),
             danmaku_save_type=episode_data["danmaku"]["save_type"],
             has_metadata=episode_data["metadata"] is not None,
