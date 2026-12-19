@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Any, TypedDict
 
 from returns.result import Failure
 
+from yutto.api._subtitles import fetch_selected_subtitles, is_empty_subtitle_filter, subtitle_api_error_reason
 from yutto.core.operation import ReportLevel, emit_download_report
 from yutto.exceptions import NoAccessPermissionError, UnSupportedTypeError
 from yutto.media.codec import audio_codec_map, video_codec_map
@@ -19,7 +20,6 @@ from yutto.types import (
 from yutto.utils.fetcher import Fetcher, unwrap_fetch_result
 from yutto.utils.functional import data_has_chained_keys
 from yutto.utils.metadata import MetaData
-from yutto.utils.subtitle import matches_subtitle_language
 from yutto.utils.time import get_time_stamp_by_now
 
 if TYPE_CHECKING:
@@ -30,6 +30,7 @@ if TYPE_CHECKING:
         AvId,
         MultiLangSubtitle,
     )
+    from yutto.utils.subtitle import SubtitleTypeFilter
 
 
 class CheeseListItem(TypedDict):
@@ -127,8 +128,14 @@ async def get_cheese_playurl(
 
 
 async def get_cheese_subtitles(
-    scope: ExecutionScope, avid: AvId, cid: CId, languages: Sequence[str] | None = None
+    scope: ExecutionScope,
+    avid: AvId,
+    cid: CId,
+    languages: Sequence[str] | None = None,
+    types: Sequence[SubtitleTypeFilter] | None = None,
 ) -> list[MultiLangSubtitle]:
+    if is_empty_subtitle_filter(languages, types):
+        return []
     subtitle_api = "https://api.bilibili.com/x/player/v2?cid={cid}&aid={aid}&bvid={bvid}"
     subtitle_url = subtitle_api.format(**avid.to_dict(), cid=cid)
     subtitles_json_info = (await Fetcher.fetch_json(scope, subtitle_url)).value_or(None)
@@ -136,36 +143,12 @@ async def get_cheese_subtitles(
         return []
     if not data_has_chained_keys(subtitles_json_info, ["data", "subtitle", "subtitles"]):
         emit_download_report(
-            f"无法获取该视频的字幕（{format_ids(avid, cid)}），原因：{subtitles_json_info.get('message')}",
+            f"无法获取该视频的字幕（{format_ids(avid, cid)}），原因：{subtitle_api_error_reason(subtitles_json_info)}",
             ReportLevel.WARNING,
         )
         return []
     subtitles_info = subtitles_json_info["data"]["subtitle"]
-    results: list[MultiLangSubtitle] = []
-    for sub_info in subtitles_info["subtitles"]:
-        if not matches_subtitle_language(sub_info["lan"], languages):
-            continue
-        subtitle_url = sub_info["subtitle_url"]
-
-        # 检查 subtitle_url 是否有效
-        if subtitle_url is None or not subtitle_url.strip():
-            emit_download_report(
-                f"跳过无效的字幕URL（{format_ids(avid, cid)}），语言：{sub_info.get('lan_doc', '未知')}",
-                ReportLevel.WARNING,
-            )
-            continue
-
-        subtitle_text = (await Fetcher.fetch_json(scope, "https:" + subtitle_url)).value_or(None)
-        if subtitle_text is None:
-            continue
-        results.append(
-            {
-                "lang": sub_info["lan_doc"],
-                "lines": subtitle_text["body"],
-            }
-        )
-
-    return results
+    return await fetch_selected_subtitles(scope, avid, cid, subtitles_info["subtitles"], languages, types)
 
 
 def _parse_cheese_metadata(item: dict[str, Any]) -> MetaData:

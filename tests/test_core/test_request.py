@@ -69,6 +69,8 @@ def test_namespace_adapter_preserves_download_semantics(tmp_path: Path):
                 "--video-only",
                 "--no-danmaku",
                 "--no-subtitle",
+                "--subtitle-types",
+                "cc,ai-asr",
                 "--with-metadata",
                 "--no-cover",
                 "--no-chapter-info",
@@ -151,6 +153,7 @@ def test_namespace_adapter_preserves_download_semantics(tmp_path: Path):
         "danmaku": False,
         "subtitle": False,
         "subtitle_languages": None,
+        "subtitle_types": ("cc", "ai-asr"),
         "metadata": True,
         "cover": False,
         "chapter_info": False,
@@ -250,6 +253,101 @@ def test_subtitle_language_defaults_and_rpc_overrides():
     assert download_request_from_mapping(payload, settings).resources.subtitle_languages == []
     payload["resources"] = {"subtitle_languages": ["ja"]}
     assert download_request_from_mapping(payload, settings).resources.subtitle_languages == ["ja"]
+
+
+@pytest.mark.parametrize(
+    ("arguments", "expected"),
+    [
+        ([], ("cc", "ai-asr")),
+        (["--subtitle-types", "all"], None),
+        (["--subtitle-types", " ALL "], None),
+        (["--subtitle-types", "cc"], ("cc",)),
+        (["--subtitle-types", "ai"], ("ai",)),
+        (["--subtitle-types", "ai-asr"], ("ai-asr",)),
+        (["--subtitle-types", "ai-translate"], ("ai-translate",)),
+        (["--subtitle-types", " AI-Translate , CC , ai-translate "], ("ai-translate", "cc")),
+        (["--subtitle-types", "cc", "--subtitle-types", "ai-translate"], ("ai-translate",)),
+        (["--subtitle-types", "cc", "--subtitle-types", "all"], None),
+    ],
+)
+def test_subtitle_types_cli_overrides_config(tmp_path: Path, arguments: list[str], expected: tuple[str, ...] | None):
+    config = tmp_path / "yutto.toml"
+    config.write_text('[resource]\nsubtitle_types = ["cc", "ai-asr", "cc"]\n', encoding="utf-8")
+    settings = load_settings_file(config)
+    parser = argparse.ArgumentParser()
+    add_download_arguments(parser, settings)
+
+    request = download_request_from_namespace(parser.parse_args(["BV1xx", *arguments]))
+
+    assert request.resources.subtitle_types == expected
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "",
+        " ",
+        ",",
+        "cc,",
+        ",ai",
+        "cc,,ai",
+        "invalid",
+        "manual",
+        "ai-unknown",
+        "all,cc",
+        "cc,all",
+        "all,all",
+    ],
+)
+def test_subtitle_types_cli_rejects_invalid_values(value: str):
+    with pytest.raises(SystemExit) as exc_info:
+        parse_download_args(["BV1xx", "--subtitle-types", value])
+
+    assert exc_info.value.code == 2
+
+
+def test_subtitle_types_toml_empty_and_invalid(tmp_path: Path):
+    empty_config = tmp_path / "empty.toml"
+    empty_config.write_text("[resource]\nsubtitle_types = []\n", encoding="utf-8")
+    empty_settings = load_settings_file(empty_config)
+    assert empty_settings.resource.subtitle_types == []
+    parser = argparse.ArgumentParser()
+    add_download_arguments(parser, empty_settings)
+    assert download_request_from_namespace(parser.parse_args(["BV1xx"])).resources.subtitle_types == ()
+    assert (
+        download_request_from_namespace(
+            parser.parse_args(["BV1xx", "--subtitle-types", "all"])
+        ).resources.subtitle_types
+        is None
+    )
+
+    for bad_toml in [
+        '[resource]\nsubtitle_types = ["invalid"]\n',
+        '[resource]\nsubtitle_types = ["all"]\n',
+        '[resource]\nsubtitle_types = ["manual"]\n',
+        '[resource]\nsubtitle_types = "cc"\n',
+    ]:
+        bad_config = tmp_path / "bad.toml"
+        bad_config.write_text(bad_toml, encoding="utf-8")
+        with pytest.raises(ValueError):
+            load_settings_file(bad_config)
+
+
+def test_subtitle_types_defaults_and_rpc_overrides():
+    assert DownloadRequest.model_validate({"source": {"url": "BV1xx"}}).resources.subtitle_types is None
+    assert download_request_from_namespace(parse_download_args(["BV1xx"])).resources.subtitle_types is None
+    settings = YuttoSettings.model_validate({"resource": {"subtitle_types": ["cc", "ai-asr", "cc"]}})
+    payload: dict[str, Any] = {"source": {"url": "BV1xx"}}
+    assert download_request_from_mapping(payload, settings).resources.subtitle_types == ("cc", "ai-asr")
+    payload["resources"] = {"subtitle_types": None}
+    assert download_request_from_mapping(payload, settings).resources.subtitle_types is None
+    payload["resources"] = {"subtitle_types": []}
+    assert download_request_from_mapping(payload, settings).resources.subtitle_types == ()
+    payload["resources"] = {"subtitle_types": ["ai-translate", "cc", "ai-translate"]}
+    assert download_request_from_mapping(payload, settings).resources.subtitle_types == ("ai-translate", "cc")
+    for invalid_value in [["invalid"], ["all"], "cc"]:
+        with pytest.raises(ValueError):
+            DownloadRequest.model_validate({"source": {"url": "BV1xx"}, "resources": {"subtitle_types": invalid_value}})
 
 
 def test_cli_and_secret_options_do_not_cross_core_boundary(tmp_path: Path):

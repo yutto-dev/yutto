@@ -3,10 +3,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from yutto.media.codec import AudioCodec, VideoCodec
 from yutto.media.quality import AudioQuality, VideoQuality
+from yutto.utils.subtitle import SubtitleTypeFilter
 from yutto.utils.time import TIME_DATE_FMT
 
 
@@ -52,11 +53,21 @@ class ResourceRequestOptions(_RequestModel):
     danmaku: bool = True
     subtitle: bool = True
     subtitle_languages: list[str] | None = None
+    subtitle_types: tuple[SubtitleTypeFilter, ...] | None = None
     metadata: bool = False
     cover: bool = True
     chapter_info: bool = True
     save_cover: bool = False
     ai_translation_language: str | None = None
+
+    @field_validator("subtitle_types", mode="after")
+    @classmethod
+    def deduplicate_subtitle_types(
+        cls, value: tuple[SubtitleTypeFilter, ...] | None
+    ) -> tuple[SubtitleTypeFilter, ...] | None:
+        if value is None:
+            return None
+        return tuple(dict.fromkeys(value))
 
     @model_validator(mode="after")
     def enable_save_cover_for_cover_only(self) -> Self:

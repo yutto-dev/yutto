@@ -12,6 +12,7 @@ from yutto.media.quality import (
     VideoQuality,
 )
 from yutto.utils.console.logger import Logger
+from yutto.utils.subtitle import SubtitleTypeFilter
 from yutto.utils.time import TIME_DATE_FMT
 
 
@@ -54,6 +55,7 @@ class YuttoResourceSettings(BaseModel):
     require_danmaku: Annotated[bool, Field(True)]
     require_subtitle: Annotated[bool, Field(True)]
     subtitle_languages: Annotated[list[str] | None, Field(None)]
+    subtitle_types: Annotated[list[SubtitleTypeFilter] | None, Field(None)]
     require_metadata: Annotated[bool, Field(False)]
     require_cover: Annotated[bool, Field(True)]
     require_chapter_info: Annotated[bool, Field(True)]

@@ -122,7 +122,7 @@ async def extract_bangumi_data(
             else ([], [])
         )
         subtitles = (
-            await get_bangumi_subtitles(scope, avid, cid, options["subtitle_languages"])
+            await get_bangumi_subtitles(scope, avid, cid, options["subtitle_languages"], options["subtitle_types"])
             if options["require_subtitle"]
             else []
         )
@@ -223,7 +223,7 @@ async def extract_cheese_data(
             else ([], [])
         )
         subtitles = (
-            await get_cheese_subtitles(scope, avid, cid, options["subtitle_languages"])
+            await get_cheese_subtitles(scope, avid, cid, options["subtitle_languages"], options["subtitle_types"])
             if options["require_subtitle"]
             else []
         )
@@ -333,7 +333,7 @@ async def extract_ugc_video_data(
             else ([], [])
         )
         subtitles = (
-            await get_ugc_video_subtitles(scope, avid, cid, options["subtitle_languages"])
+            await get_ugc_video_subtitles(scope, avid, cid, options["subtitle_languages"], options["subtitle_types"])
             if options["require_subtitle"]
             else []
         )

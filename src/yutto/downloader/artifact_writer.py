@@ -38,8 +38,8 @@ class ArtifactWriter:
 
         if resources.subtitle_languages:
             paths = tuple(
-                write_subtitle(subtitle["lines"], plan.paths.output, subtitle["lang"])
-                for subtitle in episode_data["subtitles"]
+                write_subtitle(subtitle["lines"], plan.paths.output, label)
+                for subtitle, label in zip(episode_data["subtitles"], resources.subtitle_languages, strict=True)
             )
             yield WrittenResource(
                 kind=ArtifactKind.SUBTITLE,

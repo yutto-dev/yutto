@@ -11,8 +11,10 @@ import yutto.downloader.executor as executor_module
 from yutto.core.execution import ExecutionScope
 from yutto.core.request import DownloadRequest
 from yutto.core.result import Artifact, ArtifactKind, ItemResult, ItemSkipReason, ItemState, ResolvedItem
+from yutto.downloader.artifact_writer import ArtifactWriter, WrittenResource
 from yutto.downloader.downloader import process_download
 from yutto.downloader.media_muxer import MediaMuxer
+from yutto.downloader.planner import DownloadPlanner
 from yutto.exceptions import PostprocessingError
 from yutto.types import AId, CId
 from yutto.utils.danmaku import write_danmaku
@@ -266,3 +268,34 @@ def test_multi_part_protobuf_danmaku_returns_every_output_path(tmp_path: Path):
 
     assert paths == [tmp_path / "video_00.pb", tmp_path / "video_01.pb"]
     assert [path.read_bytes() for path in paths] == [b"first", b"second"]
+
+
+def test_artifact_writer_writes_distinct_files_for_colliding_subtitles(tmp_path: Path):
+    episode = make_resource_only_episode()
+    episode["metadata"] = None
+    episode["danmaku"] = {"source_type": None, "save_type": None, "data": []}
+    episode["cover_data"] = None
+    episode["subtitles"] = [
+        {"lang": "English", "code": "en", "lines": [{"content": "manual line", "from": 0, "to": 1}]},
+        {"lang": "English", "code": "ai-en", "lines": [{"content": "ai line", "from": 0, "to": 1}]},
+    ]
+    request = make_request(tmp_path, save_cover=False)
+    plan = DownloadPlanner().plan(episode, request)
+    plan.paths.output_dir.mkdir(parents=True, exist_ok=True)
+
+    written = list(ArtifactWriter().write(episode, plan))
+
+    output_dir = tmp_path / "output/series"
+    expected_paths = (
+        output_dir / "episode.English.en.srt",
+        output_dir / "episode.English.ai-en.srt",
+    )
+    assert written == [
+        WrittenResource(
+            kind=ArtifactKind.SUBTITLE,
+            paths=expected_paths,
+            labels=("English.en", "English.ai-en"),
+        )
+    ]
+    assert "manual line" in expected_paths[0].read_text(encoding="utf-8")
+    assert "ai line" in expected_paths[1].read_text(encoding="utf-8")
