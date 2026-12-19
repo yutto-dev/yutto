@@ -417,6 +417,11 @@
           "title": "Require Metadata",
           "type": "boolean"
         },
+        "embed_metadata": {
+          "default": false,
+          "title": "Embed Metadata",
+          "type": "boolean"
+        },
         "require_cover": {
           "default": true,
           "title": "Require Cover",
@@ -480,6 +485,7 @@
         "require_subtitle": true,
         "subtitle_languages": null,
         "require_metadata": false,
+        "embed_metadata": false,
         "require_cover": true,
         "require_chapter_info": true,
         "save_cover": false
