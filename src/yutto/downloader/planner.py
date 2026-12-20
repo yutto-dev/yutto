@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 from yutto.downloader.selector import select_audio, select_video
 from yutto.utils.image import detect_image_extension
+from yutto.utils.metadata import ChapterInfoData, build_embedded_metadata_tags
 from yutto.utils.time import TIME_FULL_FMT
 
 if TYPE_CHECKING:
@@ -72,6 +73,12 @@ class MetadataPlan:
 
 
 @dataclass(frozen=True, slots=True)
+class EmbeddedMetadataPlan:
+    tags: tuple[tuple[str, str], ...]
+    chapters: tuple[ChapterInfoData, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class DownloadResources:
     """Frozen write policy; large extractor payloads remain in EpisodeData."""
 
@@ -79,6 +86,8 @@ class DownloadResources:
     has_danmaku: bool
     danmaku_save_type: DanmakuSaveType | None
     has_metadata: bool
+    embed_metadata: bool
+    embedded_metadata: EmbeddedMetadataPlan | None
     has_cover: bool
     has_chapter_info: bool
     save_cover: bool
@@ -159,11 +168,38 @@ class DownloadPlanner:
             if audio_candidate is not None and request.resources.audio
             else -1
         )
+        embed_metadata = (
+            episode_data["metadata"] is not None
+            and request.resources.embed_metadata
+            and (video_meta is not None or audio_meta is not None)
+        )
+        embedded_metadata_plan: EmbeddedMetadataPlan | None = None
+        if embed_metadata:
+            metadata = episode_data["metadata"]
+            assert metadata is not None
+            embedded_tags = build_embedded_metadata_tags(metadata)
+            embedded_chapters = (
+                tuple(
+                    ChapterInfoData(start=chapter["start"], end=chapter["end"], content=chapter["content"])
+                    for chapter in episode_data["chapter_info_data"]
+                )
+                if video_meta is not None and episode_data["chapter_info_data"]
+                else ()
+            )
+            if "title" not in embedded_tags and embedded_chapters and episode_data["info"]["path"].name:
+                embedded_tags["title"] = episode_data["info"]["path"].name
+            embedded_metadata_plan = EmbeddedMetadataPlan(
+                tags=tuple(embedded_tags.items()),
+                chapters=embedded_chapters,
+            )
         resources = DownloadResources(
             subtitle_languages=tuple(subtitle["lang"] for subtitle in episode_data["subtitles"]),
             has_danmaku=bool(episode_data["danmaku"]["data"]),
             danmaku_save_type=episode_data["danmaku"]["save_type"],
-            has_metadata=episode_data["metadata"] is not None,
+            has_metadata=episode_data["metadata"] is not None
+            and (request.resources.metadata or not request.resources.embed_metadata),
+            embed_metadata=embed_metadata,
+            embedded_metadata=embedded_metadata_plan,
             has_cover=episode_data["cover_data"] is not None,
             has_chapter_info=bool(episode_data["chapter_info_data"]),
             save_cover=request.resources.save_cover,

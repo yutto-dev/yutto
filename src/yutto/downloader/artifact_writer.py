@@ -84,7 +84,7 @@ class ArtifactWriter:
                 plan.paths.saved_cover.write_bytes(cover_data)
                 yield WrittenResource(kind=ArtifactKind.COVER, paths=(plan.paths.saved_cover,))
 
-        if resources.has_chapter_info:
+        if resources.has_chapter_info and not resources.embed_metadata:
             write_chapter_info(
                 plan.item,
                 episode_data["chapter_info_data"],
@@ -92,7 +92,7 @@ class ArtifactWriter:
             )
 
     def cleanup_temporary(self, plan: DownloadPlan) -> None:
-        if plan.resources.has_chapter_info:
+        if plan.resources.has_chapter_info and not plan.resources.embed_metadata:
             plan.paths.chapter_info.unlink(missing_ok=True)
         if plan.resources.has_cover:
             plan.paths.cover.unlink(missing_ok=True)

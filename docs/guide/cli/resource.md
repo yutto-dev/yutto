@@ -77,6 +77,13 @@ aside: true
 - 参数 `--metadata-only`
 - 默认值 `False`
 
+## 将元数据封装进视频文件
+
+- 参数 `--embed-metadata`
+- 默认值 `False`
+
+在 FFmpeg 合并阶段将标题、UP 主、发布日期、简介、原视频链接等元数据写入输出容器标签，可单独启用，也可与 `--with-metadata` 同时使用。
+
 ## 不生成视频封面
 
 - 参数 `--no-cover`
@@ -150,6 +157,11 @@ require_danmaku = false
 ### 是否需要媒体元数据
 
 - 配置项 `resource.require_metadata`
+- 默认值 `False`
+
+### 是否将元数据封装进视频文件
+
+- 配置项 `resource.embed_metadata`
 - 默认值 `False`
 
 ### 是否需要视频封面

@@ -403,6 +403,12 @@ def add_download_arguments(parser: argparse.ArgumentParser, settings: YuttoSetti
         help="仅生成元数据文件",
     )
     group_resource.add_argument(
+        "--embed-metadata",
+        default=settings.resource.embed_metadata,
+        action="store_true",
+        help="将元数据封装进视频文件",
+    )
+    group_resource.add_argument(
         "--no-cover",
         dest="require_cover",
         action=create_select_required_action(deselect=["cover"]),
