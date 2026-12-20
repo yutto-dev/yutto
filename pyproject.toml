@@ -44,13 +44,13 @@ yutto = "yutto.__main__:main"
 [dependency-groups]
 dev = [
   "aiofiles>=25.1.0",
-  "ty>=1.0.0",
-  "ruff>=0.17.6",
-  "typos>=1.52.2",
+  "ty>=1.5.0",
+  "ruff>=0.17.8",
+  "typos>=1.53.0",
   "pytest>=9.2.0",
   "pytest-rerunfailures>=16.7",
-  "syrupy>=7.0.3",
-  "pytest-codspeed>=5.0.4",
+  "syrupy>=7.0.4",
+  "pytest-codspeed>=5.1.0",
 ]
 
 [tool.uv]
