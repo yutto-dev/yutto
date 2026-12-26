@@ -180,7 +180,7 @@ def build_cheese_info(
         "username": UNKNOWN,
         "series_title": UNKNOWN,
         "pubdate": UNKNOWN,
-        "download_date": UNKNOWN,
+        "download_date": cheese_info["metadata"]["dateadded"],
         "owner_uid": UNKNOWN,
         "owner_uname": UNKNOWN,
     }

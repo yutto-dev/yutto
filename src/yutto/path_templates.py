@@ -94,12 +94,13 @@ def resolve_path_template(
     # 将时间变量转换为对应的时间格式
     time_vars: list[PathTemplateVariable] = ["pubdate", "download_date"]
     for var in time_vars:
-        value = subpath_variables.pop(var)
+        value = subpath_variables[var]
         if value == UNKNOWN:
             continue
         assert isinstance(value, int), f"变量 {var} 的值必须为 int 型，但是传入了 {value}"
         time_formatter = create_time_formatter(var, value)
         path_template = time_formatter(path_template)
+        auto_path_template = time_formatter(auto_path_template)
     return path_template.format(auto=auto_path_template.format(**subpath_variables), **subpath_variables)
 
 
