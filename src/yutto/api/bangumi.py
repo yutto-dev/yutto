@@ -158,6 +158,7 @@ async def get_bangumi_playurl(
     if video_info.get("dash") is None:
         raise UnSupportedTypeError(f"该视频（{format_ids(avid, cid)}）尚不支持 DASH 格式")
 
+    dash = video_info["dash"]
     videos: list[VideoUrlMeta] = [
         VideoUrlMeta(
             url=video["base_url"],
@@ -167,7 +168,7 @@ async def get_bangumi_playurl(
             height=video["height"],
             quality=video["id"],
         )
-        for video in video_info["dash"]["video"]
+        for video in (dash.get("video") or [])
     ]
     audios: list[AudioUrlMeta] = [
         AudioUrlMeta(
@@ -178,10 +179,11 @@ async def get_bangumi_playurl(
             height=0,
             quality=audio["id"],
         )
-        for audio in video_info["dash"]["audio"]
+        for audio in (dash.get("audio") or [])
     ]
-    if video_info["dash"]["dolby"] is not None and video_info["dash"]["dolby"]["audio"] is not None:
-        dolby_audios_json = video_info["dash"]["dolby"]["audio"]
+    dolby = dash.get("dolby")
+    dolby_audios_json = dolby.get("audio") if isinstance(dolby, dict) else None
+    if dolby_audios_json:
         audios.extend(
             AudioUrlMeta(
                 url=dolby_audio_json["base_url"],

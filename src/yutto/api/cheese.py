@@ -100,6 +100,7 @@ async def get_cheese_playurl(
         )
     if resp_json["data"].get("dash") is None:
         raise UnSupportedTypeError(f"该视频（{format_ids(avid, cid)}）尚不支持 DASH 格式")
+    dash = resp_json["data"]["dash"]
     return (
         [
             VideoUrlMeta(
@@ -110,7 +111,7 @@ async def get_cheese_playurl(
                 height=video["height"],
                 quality=video["id"],
             )
-            for video in resp_json["data"]["dash"]["video"]
+            for video in (dash.get("video") or [])
         ],
         [
             AudioUrlMeta(
@@ -121,7 +122,7 @@ async def get_cheese_playurl(
                 height=0,
                 quality=audio["id"],
             )
-            for audio in resp_json["data"]["dash"]["audio"]
+            for audio in (dash.get("audio") or [])
         ],
     )
 

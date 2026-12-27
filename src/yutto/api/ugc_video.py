@@ -227,38 +227,32 @@ async def get_ugc_video_playurl(
         )
     if resp_json["data"].get("dash") is None:
         raise UnSupportedTypeError(f"该视频（{format_ids(avid, cid)}）尚不支持 DASH 格式")
-    videos: list[VideoUrlMeta] = (
-        [
-            VideoUrlMeta(
-                url=video["base_url"],
-                mirrors=video["backup_url"] if video["backup_url"] is not None else [],
-                codec=video_codec_map[video["codecid"]],
-                width=video["width"],
-                height=video["height"],
-                quality=video["id"],
-            )
-            for video in resp_json["data"]["dash"]["video"]
-        ]
-        if resp_json["data"]["dash"]["video"]
-        else []
-    )
-    audios: list[AudioUrlMeta] = (
-        [
-            AudioUrlMeta(
-                url=audio["base_url"],
-                mirrors=audio["backup_url"] if audio["backup_url"] is not None else [],
-                codec=audio_codec_map[audio["codecid"]],
-                width=0,
-                height=0,
-                quality=audio["id"],
-            )
-            for audio in resp_json["data"]["dash"]["audio"]
-        ]
-        if resp_json["data"]["dash"]["audio"]
-        else []
-    )
-    if resp_json["data"]["dash"]["dolby"] is not None and resp_json["data"]["dash"]["dolby"]["audio"] is not None:
-        dolby_audios_json = resp_json["data"]["dash"]["dolby"]["audio"]
+    dash = resp_json["data"]["dash"]
+    videos: list[VideoUrlMeta] = [
+        VideoUrlMeta(
+            url=video["base_url"],
+            mirrors=video["backup_url"] if video["backup_url"] is not None else [],
+            codec=video_codec_map[video["codecid"]],
+            width=video["width"],
+            height=video["height"],
+            quality=video["id"],
+        )
+        for video in (dash.get("video") or [])
+    ]
+    audios: list[AudioUrlMeta] = [
+        AudioUrlMeta(
+            url=audio["base_url"],
+            mirrors=audio["backup_url"] if audio["backup_url"] is not None else [],
+            codec=audio_codec_map[audio["codecid"]],
+            width=0,
+            height=0,
+            quality=audio["id"],
+        )
+        for audio in (dash.get("audio") or [])
+    ]
+    dolby = dash.get("dolby")
+    dolby_audios_json = dolby.get("audio") if isinstance(dolby, dict) else None
+    if dolby_audios_json:
         audios.extend(
             AudioUrlMeta(
                 url=dolby_audio_json["base_url"],
@@ -270,8 +264,9 @@ async def get_ugc_video_playurl(
             )
             for dolby_audio_json in dolby_audios_json
         )
-    if resp_json["data"]["dash"]["flac"] is not None and resp_json["data"]["dash"]["flac"]["audio"] is not None:
-        hi_res_audio_json = resp_json["data"]["dash"]["flac"]["audio"]
+    flac = dash.get("flac")
+    hi_res_audio_json = flac.get("audio") if isinstance(flac, dict) else None
+    if hi_res_audio_json:
         audios.append(
             AudioUrlMeta(
                 url=hi_res_audio_json["base_url"],
