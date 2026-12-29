@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, NamedTuple, TypedDict
+from typing import TYPE_CHECKING, NamedTuple, NotRequired, TypedDict
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from yutto.media.quality import AudioQuality, VideoQuality
     from yutto.utils.danmaku import DanmakuData, DanmakuSaveType
     from yutto.utils.filter import PublicationTimeFilter
-    from yutto.utils.metadata import ChapterInfoData, MetaData
+    from yutto.utils.metadata import ChapterInfoData, MetaData, MetadataTitlePreset
     from yutto.utils.subtitle import SubtitleData
 
 
@@ -225,6 +225,7 @@ class ExtractorOptions(TypedDict):
     require_subtitle: bool
     subtitle_languages: list[str] | None
     require_metadata: bool
+    metadata_title_preset: NotRequired[MetadataTitlePreset]
     require_cover: bool
     require_chapter_info: bool
     danmaku_format: DanmakuSaveType

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, TypedDict
+from typing import TYPE_CHECKING, Any, Literal, TypedDict
 
 from dict2xml import dict2xml
 
@@ -8,6 +8,20 @@ from yutto.utils.time import get_time_str_by_stamp
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+
+MetadataTitlePreset = Literal["part", "title", "title-part", "title-part-dedup"]
+
+
+def multipart_metadata_title(title: str, part: str, preset: MetadataTitlePreset) -> str:
+    """按用户选项生成多分 P 投稿的 NFO 标题。"""
+    if preset == "part" or not title:
+        return part
+    if preset == "title" or not part:
+        return title
+    if preset == "title-part-dedup" and title in part:
+        return part
+    return f"{title} - {part}"
 
 
 class Actor(TypedDict):

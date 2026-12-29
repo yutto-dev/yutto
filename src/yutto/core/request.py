@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from yutto.media.codec import AudioCodec, VideoCodec
 from yutto.media.quality import AudioQuality, VideoQuality
+from yutto.utils.metadata import MetadataTitlePreset
 from yutto.utils.time import TIME_DATE_FMT
 
 
@@ -107,6 +108,7 @@ class OutputRequestOptions(_RequestModel):
     overwrite: bool = False
     subpath_template: str = "{auto}"
     metadata_format_premiered: str = TIME_DATE_FMT
+    metadata_title_preset: MetadataTitlePreset = "part"
     enforce_directory_boundary: bool = Field(default=False, exclude=True)
 
 

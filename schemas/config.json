@@ -208,6 +208,17 @@
           "title": "Metadata Format Premiered",
           "type": "string"
         },
+        "metadata_title_preset": {
+          "default": "part",
+          "enum": [
+            "part",
+            "title",
+            "title-part",
+            "title-part-dedup"
+          ],
+          "title": "Metadata Title Preset",
+          "type": "string"
+        },
         "download_interval": {
           "default": 0,
           "title": "Download Interval",
@@ -462,6 +473,7 @@
         "subpath_template": "{auto}",
         "aliases": {},
         "metadata_format_premiered": "%Y-%m-%d",
+        "metadata_title_preset": "part",
         "download_interval": 0,
         "banned_mirrors_pattern": null,
         "vip_strict": false,

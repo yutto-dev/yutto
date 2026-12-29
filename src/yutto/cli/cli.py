@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import argparse
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, get_args
 
 from yutto.__version__ import VERSION as yutto_version
 from yutto.cli.settings import YuttoSettings, load_settings_file, search_for_settings_file
@@ -12,6 +12,7 @@ from yutto.media.quality import (
 )
 from yutto.utils.console.logger import Logger
 from yutto.utils.functional.functional import map_optional
+from yutto.utils.metadata import MetadataTitlePreset
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -300,6 +301,12 @@ def add_download_arguments(parser: argparse.ArgumentParser, settings: YuttoSetti
         type=alias_parser,
         default=settings.basic.aliases,
         help="设置 url 别名文件路径",
+    )
+    group_basic.add_argument(
+        "--metadata-title-preset",
+        choices=get_args(MetadataTitlePreset),
+        default=settings.basic.metadata_title_preset,
+        help="设置多分 P 投稿视频的 NFO 标题，默认使用分 P 标题",
     )
     group_basic.add_argument(
         "--metadata-format-premiered",

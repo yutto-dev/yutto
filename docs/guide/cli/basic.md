@@ -306,6 +306,27 @@ tensura2 = "https://www.bilibili.com/bangumi/play/ss36170/"
 tensura-nikki = "https://www.bilibili.com/bangumi/play/ss38221/"
 ```
 
+## 多分 P 投稿视频的 NFO 标题
+
+启用元数据保存后，可通过 `--metadata-title-preset` 或配置项 `basic.metadata_title_preset` 选择 NFO 的 `title` 和 `show_title`。此选项不会修改媒体文件名、目录或单分 P 投稿的标题。
+
+以总标题为「实验课」、分 P 标题为「1」的视频为例。
+
+| 取值 | NFO 标题 |
+| --- | --- |
+| `part`（默认） | 1 |
+| `title` | 实验课 |
+| `title-part` | 实验课 - 1 |
+| `title-part-dedup` | 实验课 - 1。如果分 P 标题已包含完整总标题，则直接使用分 P 标题 |
+
+```toml
+[basic]
+metadata_title_preset = "title-part-dedup"
+
+[resource]
+require_metadata = true
+```
+
 ## 指定媒体元数据值的格式
 
 当前仅支持 `premiered`

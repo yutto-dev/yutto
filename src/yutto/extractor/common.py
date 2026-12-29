@@ -30,7 +30,7 @@ from yutto.types import EpisodeData, EpisodeInfo, ResolvableEpisode, format_ids
 from yutto.utils.asynclib import make_coroutine_factory
 from yutto.utils.danmaku import EmptyDanmakuData
 from yutto.utils.fetcher import Fetcher
-from yutto.utils.metadata import MetaData, attach_chapter_info
+from yutto.utils.metadata import MetaData, attach_chapter_info, multipart_metadata_title
 
 if TYPE_CHECKING:
     from yutto.api.bangumi import (
@@ -344,6 +344,13 @@ async def extract_ugc_video_data(
             else EmptyDanmakuData
         )
         metadata = ugc_video_info["metadata"] if options["require_metadata"] else None
+        if metadata and ugc_video_info.get("is_multipart"):
+            title = multipart_metadata_title(
+                listing.title, metadata["title"], options.get("metadata_title_preset", "part")
+            )
+            metadata = MetaData(**metadata)
+            metadata["title"] = title
+            metadata["show_title"] = title
         if metadata and chapter_info_data:
             attach_chapter_info(metadata, chapter_info_data)
         cover_data = (

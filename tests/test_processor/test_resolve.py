@@ -3,10 +3,13 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
+from unittest.mock import AsyncMock
+from xml.etree import ElementTree
 
 import pytest
 from returns.result import Success
 
+import yutto.api.ugc_video as ugc_video_module
 import yutto.core.execution as execution_module
 import yutto.download_manager as download_manager_module
 from yutto.core.events import DownloadItemListed, DownloadStage, DownloadStageChanged
@@ -17,13 +20,15 @@ from yutto.core.result import ResolvedItem, ResolveFailure, ResolveResult
 from yutto.download_manager import DownloadManager
 from yutto.exceptions import ErrorCode, MaxRetryError, NotFoundError, NotLoginError, ResolveFailedError
 from yutto.extractor._abc import BatchExtractor
-from yutto.extractor.common import build_bangumi_info
+from yutto.extractor.common import build_bangumi_info, build_ugc_video_info, extract_ugc_video_data
 from yutto.extractor.outcome import ResolveOutcome
 from yutto.extractor.utils.batch import resolve_ugc_video_lists
+from yutto.extractor.utils.favourite import normalize_favourite_video_item
 from yutto.types import AId, BvId, CId, EpisodeId, ResolvableEpisode
 from yutto.utils.fetcher import Fetcher
 from yutto.utils.filter import PublicationTimeFilter
 from yutto.utils.functional import as_sync
+from yutto.utils.metadata import write_metadata
 
 if TYPE_CHECKING:
     from yutto.api.bangumi import BangumiListItem
@@ -32,6 +37,7 @@ if TYPE_CHECKING:
     from yutto.extractor._abc import EpisodeListedCallback, ExtractorResolveOutcome
     from yutto.extractor.utils.batch import IndexedResolveItem
     from yutto.types import EpisodeData, EpisodeInfo, ExtractorOptions
+    from yutto.utils.metadata import MetadataTitlePreset
 
 pytestmark = pytest.mark.processor
 
@@ -55,6 +61,72 @@ def extractor_options() -> ExtractorOptions:
         "ai_translation_language": None,
         "publication_time_filter": PublicationTimeFilter.from_strings(),
     }
+
+
+@pytest.mark.parametrize(
+    ("parts", "preset", "expected"),
+    [
+        (["1", "2"], "part", "1"),
+        (["1", "2"], "title", "课程"),
+        (["1", "2"], "title-part", "课程 - 1"),
+        (["导论", "练习"], "title-part-dedup", "课程 - 导论"),
+        (["课程 导论", "练习"], "title-part-dedup", "课程 导论"),
+        (["上传.mp4", "练习"], "title-part-dedup", "课程_P01"),
+        (["独立视频"], "title-part", "独立视频"),
+    ],
+)
+@as_sync
+async def test_ugc_nfo_title_preset(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    extractor_options: ExtractorOptions,
+    parts: list[str],
+    preset: MetadataTitlePreset,
+    expected: str,
+):
+    avid = BvId("BV1Nw411C7qS")
+    scope = ExecutionScope(cast("Any", object()))
+    video = {
+        "aid": avid.as_aid(),
+        "bvid": avid,
+        "title": "课程",
+        "pubdate": 1698148800,
+        "pages": [{"cid": CId(str(i)), "part": part} for i, part in enumerate(parts, 1)],
+        "description": "简介",
+        "picture": "",
+        "actor": [],
+        "genre": [],
+        "tag": [],
+    }
+    monkeypatch.setattr(ugc_video_module, "get_ugc_video_info", AsyncMock(return_value=video))
+    listing = await ugc_video_module.get_ugc_video_list(scope, avid)
+    options: ExtractorOptions = {
+        **extractor_options,
+        "require_video": False,
+        "require_audio": False,
+        "require_danmaku": False,
+        "require_subtitle": False,
+        "require_cover": False,
+        "require_chapter_info": False,
+        "require_metadata": True,
+        "metadata_title_preset": preset,
+    }
+    page = listing["pages"][0]
+    original = page["metadata"]["title"]
+    info = build_ugc_video_info(avid, page, options, {"title": listing["title"]})
+    data = await extract_ugc_video_data(scope, info, page, options)
+    assert data is not None and data["metadata"] is not None
+    nfo = write_metadata(data["metadata"], tmp_path / "test.mp4", {})
+    root = ElementTree.parse(nfo)
+    assert root.findtext("title") == root.findtext("show_title") == expected
+    assert page["metadata"]["title"] == original
+    assert info["listing"].name == original
+    assert info["listing"].title == listing["title"]
+    if len(parts) == 1:
+        item, _, _ = normalize_favourite_video_item(page, "收藏标题", is_single_page_video=True)
+        favourite_data = await extract_ugc_video_data(scope, info, item, options)
+        assert favourite_data is not None and favourite_data["metadata"] is not None
+        assert favourite_data["metadata"]["title"] == "收藏标题"
 
 
 def test_build_bangumi_info_projects_listing_metadata(extractor_options: ExtractorOptions):

@@ -100,6 +100,7 @@ def make_request(tmp_dir: Path | None) -> DownloadRequest:
                 "overwrite": True,
                 "subpath_template": "{title}/{name}",
                 "metadata_format_premiered": "%Y",
+                "metadata_title_preset": "title-part",
             },
             "network": {
                 "block_size_bytes": 1_310_720,
@@ -198,6 +199,7 @@ async def test_process_request_preserves_extractor_mapping_and_passes_download_r
         "require_subtitle": False,
         "subtitle_languages": ["zh", "en"],
         "require_metadata": True,
+        "metadata_title_preset": "title-part",
         "require_cover": True,
         "require_chapter_info": True,
         "danmaku_format": "protobuf",
