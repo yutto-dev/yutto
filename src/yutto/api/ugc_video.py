@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING, Any, TypedDict
+from typing import TYPE_CHECKING, Any, NotRequired, TypedDict
 
 from returns.result import Failure
 
@@ -63,6 +63,7 @@ class UgcVideoListItem(TypedDict):
     avid: AvId
     cid: CId
     metadata: MetaData
+    is_multipart: NotRequired[bool]
 
 
 class UgcVideoList(TypedDict):
@@ -160,6 +161,7 @@ async def get_ugc_video_list(scope: ExecutionScope, avid: AvId) -> UgcVideoList:
             avid=avid,
             cid=page_info["cid"],
             metadata=_parse_ugc_video_metadata(video_info, page_info, is_first_page=i == 0),
+            is_multipart=len(video_info["pages"]) > 1,
         )
         for i, page_info in enumerate(video_info["pages"])
     ]

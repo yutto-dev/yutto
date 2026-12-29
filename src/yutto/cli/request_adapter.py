@@ -68,6 +68,7 @@ def download_request_from_namespace(args: argparse.Namespace) -> DownloadRequest
             "overwrite": args.overwrite,
             "subpath_template": args.subpath_template,
             "metadata_format_premiered": args.metadata_format_premiered,
+            "metadata_title_preset": args.metadata_title_preset,
         },
         "network": {
             "proxy": args.proxy,
@@ -162,6 +163,7 @@ def _download_request_defaults_from_settings(settings: YuttoSettings) -> dict[st
             "overwrite": settings.basic.overwrite,
             "subpath_template": settings.basic.subpath_template,
             "metadata_format_premiered": settings.basic.metadata_format_premiered,
+            "metadata_title_preset": settings.basic.metadata_title_preset,
         },
         "network": {
             "proxy": settings.basic.proxy,

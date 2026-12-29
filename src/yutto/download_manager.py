@@ -380,6 +380,7 @@ class DownloadManager:
                     require_subtitle=request.resources.subtitle,
                     subtitle_languages=request.resources.subtitle_languages,
                     require_metadata=request.resources.metadata,
+                    metadata_title_preset=request.output.metadata_title_preset,
                     require_cover=request.resources.cover,
                     require_chapter_info=request.resources.chapter_info,
                     danmaku_format=request.danmaku.format,

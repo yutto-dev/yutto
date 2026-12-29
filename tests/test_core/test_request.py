@@ -32,6 +32,7 @@ def test_default_namespace_maps_to_grouped_core_request():
 
     assert request.source.url == "BV1xx411c7mD"
     assert request.access.auth_profile == "default"
+    assert request.output.metadata_title_preset == "part"
     assert request.scope.batch is False
     assert request.selection.episodes == "1~-1"
     assert request.selection.skip_preview is False
@@ -97,6 +98,8 @@ def test_namespace_adapter_preserves_download_semantics(tmp_path: Path):
                 "{title}/{name}",
                 "--metadata-format-premiered",
                 "%Y",
+                "--metadata-title-preset",
+                "title-part-dedup",
                 "--proxy",
                 "no",
                 "--fetch-workers",
@@ -174,6 +177,7 @@ def test_namespace_adapter_preserves_download_semantics(tmp_path: Path):
         "overwrite": True,
         "subpath_template": "{title}/{name}",
         "metadata_format_premiered": "%Y",
+        "metadata_title_preset": "title-part-dedup",
     }
     assert request.network.model_dump() == {
         "proxy": "no",
@@ -236,6 +240,21 @@ def test_subtitle_language_cli_rejects_empty_codes(value: str):
         parse_download_args(["BV1xx", "--subtitle-languages", value])
 
     assert exc_info.value.code == 2
+
+
+def test_metadata_title_preset_config_and_overrides(tmp_path: Path):
+    config = tmp_path / "yutto.toml"
+    config.write_text('[basic]\nmetadata_title_preset = "title"\n', encoding="utf-8")
+    settings = load_settings_file(config)
+    parser = argparse.ArgumentParser()
+    add_download_arguments(parser, settings)
+
+    assert download_request_from_namespace(parser.parse_args(["BV1xx"])).output.metadata_title_preset == "title"
+    args = parser.parse_args(["BV1xx", "--metadata-title-preset", "title-part"])
+    assert download_request_from_namespace(args).output.metadata_title_preset == "title-part"
+    assert download_request_from_mapping({"source": {"url": "BV1xx"}}, settings).output.metadata_title_preset == "title"
+    with pytest.raises(SystemExit):
+        parser.parse_args(["BV1xx", "--metadata-title-preset", "unknown"])
 
 
 def test_subtitle_language_defaults_and_rpc_overrides():

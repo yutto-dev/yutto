@@ -12,6 +12,7 @@ from yutto.media.quality import (
     VideoQuality,
 )
 from yutto.utils.console.logger import Logger
+from yutto.utils.metadata import MetadataTitlePreset
 from yutto.utils.time import TIME_DATE_FMT
 
 
@@ -39,6 +40,7 @@ class YuttoBasicSettings(BaseModel):
     subpath_template: Annotated[str, Field("{auto}")]
     aliases: Annotated[dict[str, str], Field(dict[str, str]())]
     metadata_format_premiered: Annotated[str, Field(TIME_DATE_FMT)]
+    metadata_title_preset: Annotated[MetadataTitlePreset, Field("part")]
     download_interval: Annotated[int, Field(0)]
     banned_mirrors_pattern: Annotated[str | None, Field(None)]
     vip_strict: Annotated[bool, Field(False)]
